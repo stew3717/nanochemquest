@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 import {
   DEFAULT_PROGRESS,
   LEARNING_STEPS,
   getNextStepId,
   getRank,
+  isStepUnlocked,
   loadProgress,
   saveProgress,
   type Difficulty,
@@ -46,7 +47,10 @@ export default function App() {
     });
   };
 
-  const openStep = (stepId: StepId) => {
+  const openStep = (stepId: StepId, allowJustUnlocked = false) => {
+    if (!allowJustUnlocked && !isStepUnlocked(stepId, progress.completedSteps)) {
+      return;
+    }
     playTone('click', progress.soundEnabled);
     if (stepId === 'guide') {
       setScreen('guide');
@@ -109,11 +113,11 @@ export default function App() {
       return;
     }
     if (summary.mode === 'classify') {
-      openStep('triad');
+      openStep('triad', true);
     } else if (summary.mode === 'triad') {
-      openStep('detective');
+      openStep('detective', true);
     } else {
-      openStep('reflection');
+      openStep('reflection', true);
     }
   };
 
@@ -166,28 +170,44 @@ export default function App() {
             {(
               [
                 { id: 'path', label: 'All Steps' },
-                { id: 'guide', label: 'Field Guide' },
-                { id: 'sandbox', label: 'Sandbox' },
-                { id: 'reflection', label: 'Reflection' },
+                { id: 'guide', label: 'Field Guide', reqStep: 'guide' as StepId },
+                { id: 'sandbox', label: 'Sandbox', reqStep: 'sandbox' as StepId },
+                { id: 'reflection', label: 'Reflection', reqStep: 'reflection' as StepId },
                 { id: 'scores', label: 'Scores' },
               ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  playTone('click', progress.soundEnabled);
-                  setScreen(item.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                  navActive(item.id)
-                    ? 'border-[#0F52BA] text-[#111827]'
-                    : 'border-transparent text-[#4B5563] hover:text-[#111827]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            ).map((item) => {
+              const locked =
+                'reqStep' in item && !isStepUnlocked(item.reqStep, progress.completedSteps);
+              const lockTitle =
+                'reqStep' in item
+                  ? `Complete Step ${
+                      LEARNING_STEPS.findIndex((s) => s.id === item.reqStep)
+                    } first`
+                  : undefined;
+              return (
+                <button
+                  key={item.id}
+                  disabled={locked}
+                  title={locked ? lockTitle : undefined}
+                  onClick={() => {
+                    if (locked) return;
+                    playTone('click', progress.soundEnabled);
+                    setScreen(item.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className={`inline-flex items-center gap-1 py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                    locked
+                      ? 'border-transparent text-[#94A3B8] cursor-not-allowed'
+                      : navActive(item.id)
+                      ? 'border-[#0F52BA] text-[#111827]'
+                      : 'border-transparent text-[#4B5563] hover:text-[#111827]'
+                  }`}
+                >
+                  {locked && <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
 
           <button
@@ -203,28 +223,37 @@ export default function App() {
           {(
             [
               { id: 'path', label: 'Steps' },
-              { id: 'guide', label: 'Guide' },
-              { id: 'sandbox', label: 'Sandbox' },
-              { id: 'reflection', label: 'Reflect' },
+              { id: 'guide', label: 'Guide', reqStep: 'guide' as StepId },
+              { id: 'sandbox', label: 'Sandbox', reqStep: 'sandbox' as StepId },
+              { id: 'reflection', label: 'Reflect', reqStep: 'reflection' as StepId },
               { id: 'scores', label: 'Scores' },
             ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                playTone('click', progress.soundEnabled);
-                setScreen(item.id);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className={`px-2 py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                navActive(item.id)
-                  ? 'border-[#0F52BA] text-[#111827]'
-                  : 'border-transparent text-[#4B5563]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          ).map((item) => {
+            const locked =
+              'reqStep' in item && !isStepUnlocked(item.reqStep, progress.completedSteps);
+            return (
+              <button
+                key={item.id}
+                disabled={locked}
+                onClick={() => {
+                  if (locked) return;
+                  playTone('click', progress.soundEnabled);
+                  setScreen(item.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`inline-flex items-center gap-1 px-2 py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  locked
+                    ? 'border-transparent text-[#94A3B8] cursor-not-allowed'
+                    : navActive(item.id)
+                    ? 'border-[#0F52BA] text-[#111827]'
+                    : 'border-transparent text-[#4B5563]'
+                }`}
+              >
+                {locked && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
       </header>
 
@@ -234,7 +263,7 @@ export default function App() {
             onBack={() => setScreen('path')}
             onContinue={() => {
               markStepComplete('guide');
-              openStep('sandbox');
+              openStep('sandbox', true);
             }}
           />
         )}
@@ -244,7 +273,7 @@ export default function App() {
             onBack={() => setScreen('path')}
             onContinue={() => {
               markStepComplete('sandbox');
-              openStep('classify');
+              openStep('classify', true);
             }}
           />
         )}
@@ -342,26 +371,29 @@ export default function App() {
 
             {/* Numbered Step-by-Step Activity Pathway */}
             <section className="space-y-3 mb-8" aria-label="Learning path steps">
-              {LEARNING_STEPS.map((step) => {
+              {LEARNING_STEPS.map((step, index) => {
                 const isDone = progress.completedSteps.includes(step.id);
+                const unlocked = isStepUnlocked(step.id, progress.completedSteps);
                 const isCurrent = !allComplete && step.id === nextStepId;
-                const actionLabel = isDone
+                const actionLabel = !unlocked
+                  ? 'Locked'
+                  : isDone
                   ? step.id === 'guide' || step.id === 'sandbox' || step.id === 'reflection'
                     ? 'Review'
                     : 'Practice More'
-                  : isCurrent
-                  ? `Start Step ${step.stepNumber}`
-                  : 'Open';
+                  : `Start Step ${step.stepNumber}`;
 
                 return (
                   <div
                     key={step.id}
-                    className={`bg-white rounded-xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                    className={`rounded-xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
                       isCurrent
-                        ? 'border-[#0F52BA] shadow-sm'
+                        ? 'bg-white border-[#0F52BA] shadow-sm'
                         : isDone
-                        ? 'border-[#047857]/30'
-                        : 'border-[#DDE3EA]'
+                        ? 'bg-white border-[#047857]/30'
+                        : unlocked
+                        ? 'bg-white border-[#DDE3EA]'
+                        : 'bg-[#F8FAFC] border-[#E5E9EF]'
                     }`}
                   >
                     <div className="flex items-start gap-4 min-w-0">
@@ -371,11 +403,15 @@ export default function App() {
                             ? 'bg-[#ECFDF5] text-[#047857] border border-[#047857]/30'
                             : isCurrent
                             ? 'bg-[#0F52BA] text-white'
-                            : 'bg-[#F1F5F9] text-[#475569] border border-[#DDE3EA]'
+                            : unlocked
+                            ? 'bg-[#F1F5F9] text-[#475569] border border-[#DDE3EA]'
+                            : 'bg-[#E5E9EF]/70 text-[#94A3B8] border border-[#DDE3EA]'
                         }`}
                       >
                         {isDone ? (
                           <CheckCircle2 className="w-5 h-5" aria-label="Completed" />
+                        ) : !unlocked ? (
+                          <Lock className="w-4 h-4" aria-label="Locked" />
                         ) : (
                           step.stepNumber
                         )}
@@ -392,26 +428,43 @@ export default function App() {
                           {isDone && (
                             <span className="font-semibold text-[#047857]">· Completed</span>
                           )}
+                          {!unlocked && (
+                            <span className="font-medium text-[#64748B]">
+                              · Complete Step {index} to unlock
+                            </span>
+                          )}
                         </div>
-                        <h2 className="text-lg font-semibold text-[#111827] leading-snug">
+                        <h2
+                          className={`text-lg font-semibold leading-snug ${
+                            unlocked ? 'text-[#111827]' : 'text-[#64748B]'
+                          }`}
+                        >
                           {step.title}
                         </h2>
-                        <p className="text-sm text-[#4B5563] mt-0.5 max-w-2xl">
+                        <p
+                          className={`text-sm mt-0.5 max-w-2xl ${
+                            unlocked ? 'text-[#4B5563]' : 'text-[#94A3B8]'
+                          }`}
+                        >
                           {step.summary}
                         </p>
                       </div>
                     </div>
 
                     <button
+                      disabled={!unlocked}
                       onClick={() => openStep(step.id)}
                       className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                        isCurrent
+                        !unlocked
+                          ? 'bg-[#F1F5F9] text-[#94A3B8] border border-[#E5E9EF] cursor-not-allowed'
+                          : isCurrent
                           ? 'bg-[#0F52BA] text-white hover:bg-[#0C449B]'
                           : 'bg-white text-[#111827] border border-[#DDE3EA] hover:bg-[#F8FAFC] hover:border-[#94A3B8]'
                       }`}
                     >
+                      {!unlocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
                       {actionLabel}
-                      <ArrowRight className="w-4 h-4" />
+                      {unlocked && <ArrowRight className="w-4 h-4" />}
                     </button>
                   </div>
                 );

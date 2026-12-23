@@ -175,6 +175,15 @@ export function getNextStepId(completed: StepId[]): StepId {
   return 'reflection';
 }
 
+export function isStepUnlocked(stepId: StepId, completed: StepId[]): boolean {
+  const idx = LEARNING_STEPS.findIndex((s) => s.id === stepId);
+  if (idx <= 0) return true;
+  for (let i = 0; i < idx; i++) {
+    if (!completed.includes(LEARNING_STEPS[i].id)) return false;
+  }
+  return true;
+}
+
 export function getRank(xp: number): { title: string; level: number; nextXp: number; pct: number } {
   const ranks = [
     { min: 0, title: 'Lab Observer' },
