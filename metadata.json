@@ -1,0 +1,6 @@
+{
+  "name": "MatterShift",
+  "description": "An interactive chemistry game helping high school students connect macroscopic observations, particle-level nano diagrams, and symbolic equations for physical and chemical changes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
